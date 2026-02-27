@@ -1,0 +1,427 @@
+# Maquina de Turing - Secuencia de Fibonacci completa
+#
+# Input:  N en unario (ej: "11111" = 5)
+# Output: F(1), F(2), ..., F(N) en unario separados por '0'
+#
+# Ejemplos:
+#   Input "1"      -> Output "1"                       (solo F(1)=1)
+#   Input "11"     -> Output "101"                     (1, 1)
+#   Input "111"    -> Output "101011"                  (1, 1, 2)
+#   Input "1111"   -> Output "1010110111"              (1, 1, 2, 3)
+#   Input "11111"  -> Output "101011011101111"         (1, 1, 2, 3, 5)
+#
+# Uso:
+#   ./bin/turing_machine_simulator fibonacci.yaml "11111" --show_config=1
+#
+# Cinta de trabajo: [contador 1^N] d [A: 1^a] 0 [B: 1^b]
+#
+# Algoritmo (28 estados):
+#   Fase 0  (0-4):   Inicializar cinta: input -> "1^N d 1 0 1"
+#   Fase 1  (5-6):   Imprimir A de izquierda a derecha
+#   Fase 2  (7-9):   Decrementar contador, halt si vacio
+#   Fase 3  (10-12): Imprimir separador '0', iniciar paso Fibonacci
+#   Fase 4  (13-27): Paso Fibonacci: (A,B) -> (B, A+B), volver a Fase 1
+
+alphabet: "10axcd"
+
+blank_symbol: "B"
+jump_symbol: "_"
+
+states:
+  # ===== FASE 0: Inicializacion =====
+
+  # Estado 0: Escanear derecha hasta celda vacia, escribir 'd'
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: r
+        next_state: 0
+      - input: B
+        output: d
+        ptr_mov: r
+        next_state: 1
+
+  # Estado 1: Escribir '1' (A inicial = 1)
+  -
+    transitions:
+      - input: B
+        output: 1
+        ptr_mov: r
+        next_state: 2
+
+  # Estado 2: Escribir '0' (separador entre A y B)
+  -
+    transitions:
+      - input: B
+        output: 0
+        ptr_mov: r
+        next_state: 3
+
+  # Estado 3: Escribir '1' (B inicial = 1), ir a la izquierda
+  -
+    transitions:
+      - input: B
+        output: 1
+        ptr_mov: l
+        next_state: 4
+
+  # Estado 4: Regresar izquierda hasta 'd', posicionar en inicio de A
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: l
+        next_state: 4
+      - input: 0
+        output: _
+        ptr_mov: l
+        next_state: 4
+      - input: d
+        output: _
+        ptr_mov: r
+        next_state: 5
+
+  # ===== FASE 1: Imprimir A =====
+
+  # Estado 5: Leer caracter de A
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: p
+        next_state: 6
+      - input: 0
+        output: _
+        ptr_mov: l
+        next_state: 7
+
+  # Estado 6: Despues de imprimir '1', avanzar derecha
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: r
+        next_state: 5
+
+  # ===== FASE 2: Decrementar contador =====
+
+  # Estado 7: Ir izquierda desde A, pasando B's y 'd', hasta el contador
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: l
+        next_state: 7
+      - input: B
+        output: _
+        ptr_mov: l
+        next_state: 7
+      - input: d
+        output: _
+        ptr_mov: l
+        next_state: 8
+
+  # Estado 8: Encontrar digito mas a la derecha del contador, borrarlo
+  -
+    transitions:
+      - input: B
+        output: _
+        ptr_mov: l
+        next_state: 8
+      - input: 1
+        output: B
+        ptr_mov: l
+        next_state: 9
+
+  # Estado 9: Verificar si el contador quedo vacio
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: r
+        next_state: 10
+      - input: B
+        output: _
+        ptr_mov: r
+        next_state: -1
+
+  # ===== FASE 3: Imprimir '0' separador e iniciar Fibonacci =====
+
+  # Estado 10: Ir derecha hasta encontrar 'd'
+  -
+    transitions:
+      - input: B
+        output: _
+        ptr_mov: r
+        next_state: 10
+      - input: d
+        output: _
+        ptr_mov: r
+        next_state: 11
+
+  # Estado 11: Saltar B's y A para encontrar '0' (separador A|B)
+  -
+    transitions:
+      - input: B
+        output: _
+        ptr_mov: r
+        next_state: 11
+      - input: 1
+        output: _
+        ptr_mov: r
+        next_state: 11
+      - input: 0
+        output: _
+        ptr_mov: p
+        next_state: 12
+
+  # Estado 12: Despues de imprimir '0', moverse derecha para Fibonacci
+  -
+    transitions:
+      - input: 0
+        output: _
+        ptr_mov: r
+        next_state: 13
+
+  # ===== FASE 4: Paso Fibonacci (A,B) -> (B, A+B) =====
+
+  # Estado 13: Escanear derecha por B hasta celda vacia, escribir 'c'
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: r
+        next_state: 13
+      - input: B
+        output: c
+        ptr_mov: l
+        next_state: 14
+
+  # Estado 14: Regresar izquierda por B hasta '0'
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: l
+        next_state: 14
+      - input: 0
+        output: _
+        ptr_mov: r
+        next_state: 15
+
+  # --- Copiar B despues de 'c' ---
+
+  # Estado 15: Buscar proximo '1' sin marcar en B
+  -
+    transitions:
+      - input: 1
+        output: a
+        ptr_mov: r
+        next_state: 16
+      - input: a
+        output: _
+        ptr_mov: r
+        next_state: 15
+      - input: c
+        output: _
+        ptr_mov: l
+        next_state: 19
+
+  # Estado 16: Escanear derecha hasta 'c'
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: r
+        next_state: 16
+      - input: a
+        output: _
+        ptr_mov: r
+        next_state: 16
+      - input: c
+        output: _
+        ptr_mov: r
+        next_state: 17
+
+  # Estado 17: Encontrar celda vacia despues de 'c', escribir '1'
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: r
+        next_state: 17
+      - input: B
+        output: 1
+        ptr_mov: l
+        next_state: 18
+
+  # Estado 18: Regresar izquierda hasta '0' para seguir copiando
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: l
+        next_state: 18
+      - input: c
+        output: _
+        ptr_mov: l
+        next_state: 18
+      - input: a
+        output: _
+        ptr_mov: l
+        next_state: 18
+      - input: 0
+        output: _
+        ptr_mov: r
+        next_state: 15
+
+  # --- Sumar A a la copia ---
+
+  # Estado 19: Ir izquierda por B marcado ('a') hasta '0', luego a A
+  -
+    transitions:
+      - input: a
+        output: _
+        ptr_mov: l
+        next_state: 19
+      - input: 0
+        output: _
+        ptr_mov: l
+        next_state: 20
+
+  # Estado 20: Buscar proximo '1' sin marcar en A
+  -
+    transitions:
+      - input: 1
+        output: x
+        ptr_mov: r
+        next_state: 21
+      - input: x
+        output: _
+        ptr_mov: l
+        next_state: 20
+      - input: B
+        output: _
+        ptr_mov: l
+        next_state: 20
+      - input: d
+        output: _
+        ptr_mov: r
+        next_state: 24
+
+  # Estado 21: Escanear derecha hasta 'c'
+  -
+    transitions:
+      - input: x
+        output: _
+        ptr_mov: r
+        next_state: 21
+      - input: 0
+        output: _
+        ptr_mov: r
+        next_state: 21
+      - input: a
+        output: _
+        ptr_mov: r
+        next_state: 21
+      - input: c
+        output: _
+        ptr_mov: r
+        next_state: 22
+
+  # Estado 22: Encontrar celda vacia, escribir '1'
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: r
+        next_state: 22
+      - input: B
+        output: 1
+        ptr_mov: l
+        next_state: 23
+
+  # Estado 23: Regresar izquierda hasta '0', luego izquierda a A
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: l
+        next_state: 23
+      - input: c
+        output: _
+        ptr_mov: l
+        next_state: 23
+      - input: a
+        output: _
+        ptr_mov: l
+        next_state: 23
+      - input: 0
+        output: _
+        ptr_mov: l
+        next_state: 20
+
+  # --- Limpieza de marcadores ---
+
+  # Estado 24: Saltar B's, borrar x's y '0' separador
+  -
+    transitions:
+      - input: B
+        output: _
+        ptr_mov: r
+        next_state: 24
+      - input: x
+        output: B
+        ptr_mov: r
+        next_state: 24
+      - input: 0
+        output: B
+        ptr_mov: r
+        next_state: 25
+
+  # Estado 25: Convertir a->1, c->0 (nuevo formato)
+  -
+    transitions:
+      - input: a
+        output: 1
+        ptr_mov: r
+        next_state: 25
+      - input: c
+        output: 0
+        ptr_mov: r
+        next_state: 26
+
+  # --- Regresar al inicio de nuevo A para imprimir ---
+
+  # Estado 26: Ir izquierda hasta encontrar 'd'
+  -
+    transitions:
+      - input: 1
+        output: _
+        ptr_mov: l
+        next_state: 26
+      - input: 0
+        output: _
+        ptr_mov: l
+        next_state: 26
+      - input: B
+        output: _
+        ptr_mov: l
+        next_state: 26
+      - input: d
+        output: _
+        ptr_mov: r
+        next_state: 27
+
+  # Estado 27: Saltar B's hasta primer '1' del nuevo A, imprimirlo
+  -
+    transitions:
+      - input: B
+        output: _
+        ptr_mov: r
+        next_state: 27
+      - input: 1
+        output: _
+        ptr_mov: p
+        next_state: 6
